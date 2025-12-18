@@ -1,0 +1,95 @@
+server:
+  port: 8085  # Nouveau port
+
+spring:
+  application:
+    name: api-gateway
+
+  # Désactiver Zipkin pour éviter les erreurs de connexion
+  zipkin:
+    enabled: false
+
+  cloud:
+    gateway:
+      routes:
+        # Route pour le service étudiant
+        - id: etudiant-service
+          uri: lb://ETUDIANT-SERVICE
+          predicates:
+            - Path=/api/etudiant/**
+
+        # Route pour le service cours
+        - id: cours-service
+          uri: lb://COURS-SERVICE
+          predicates:
+            - Path=/api/cours/**
+
+        # Route pour le service inscription
+        - id: inscription-service
+          uri: lb://INSCRIPTION-SERVICE
+          predicates:
+            - Path=/api/inscription/**
+
+      # DÉSACTIVER les routes automatiques (choisir une seule approche)
+      discovery:
+        locator:
+          enabled: false
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+    register-with-eureka: true
+    fetch-registry: true
+    enabled: true
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.application.name}:${server.port}
+
+# CONFIGURATION ACTUATOR CORRECTE
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"  # Exposer TOUS les endpoints (gateway, health, info, metrics, etc.)
+      base-path: /actuator  # Chemin de base
+      path-mapping:
+        health: healthcheck  # Optionnel: renommer si besoin
+    enabled-by-default: true
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+    gateway:
+      enabled: true  # Activer spécifiquement les endpoints Gateway
+    routes:
+      enabled: true  # Activer les endpoints de routes
+    metrics:
+      enabled: true
+  info:
+    env:
+      enabled: true
+  # Désactiver le tracing si pas de Zipkin
+  tracing:
+    enabled: false
+
+# Configuration de logging
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"
+  level:
+    # Gateway
+    org.springframework.cloud.gateway: DEBUG
+    org.springframework.cloud.gateway.route: TRACE
+    org.springframework.cloud.gateway.handler: DEBUG
+    # Actuator
+    org.springframework.boot.actuate: INFO
+    # Eureka
+    com.netflix.eureka: INFO
+    com.netflix.discovery: INFO
+    # Web
+    org.springframework.web: DEBUG
+    reactor.netty: INFO
+  file:
+    name: logs/gateway.log
